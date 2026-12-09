@@ -1,6 +1,7 @@
 Imports System.Collections.ObjectModel
 Imports System.Globalization
 Imports System.IO
+Imports System.Reflection
 Imports System.Runtime.InteropServices
 Imports System.Security.Cryptography
 Imports System.Threading.Tasks
@@ -16,6 +17,7 @@ Imports DiscUtils.Iso9660
 Imports DiscUtils.Ntfs
 Imports DiscUtils.Partitions
 Imports DiscUtils.Streams
+Imports DiscUtils.Setup
 Imports Microsoft.Data.Sqlite
 Imports Microsoft.Win32
 Imports SkiaSharp
@@ -27,6 +29,20 @@ Public Class TriageWindow
     Private Const MaxPreviewBytes As Long = 64L * 1024L * 1024L
     Private Const MaxGalleryItems As Integer = 120
     Private Const MaxHistoryEntries As Integer = 100000
+    Private Shared ReadOnly FileSystemAssemblyNames As String() = {
+        "DiscUtils.Ntfs",
+        "DiscUtils.Fat",
+        "DiscUtils.ExFat",
+        "DiscUtils.Ext",
+        "DiscUtils.Btrfs",
+        "DiscUtils.Xfs",
+        "DiscUtils.HfsPlus",
+        "DiscUtils.ReFs",
+        "DiscUtils.Udf",
+        "DiscUtils.SquashFs",
+        "DiscUtils.Iso9660"
+    }
+    Private Shared fileSystemAssembliesRegistered As Boolean
 
     Private Shared ReadOnly ImageExtensions As New HashSet(Of String)(
         {".jpg", ".jpeg", ".png", ".bmp", ".gif", ".webp", ".tif", ".tiff", ".ico", ".heic", ".heif", ".avif" },
@@ -306,34 +322,26 @@ Public Class TriageWindow
     End Function
 
     Private Shared Function TryOpenFileSystem(stream As Stream) As DiscFileSystem
-        Try
+        RegisterFileSystemAssemblies()
+        For Each fileSystemInfo In FileSystemManager.DetectFileSystems(stream)
             stream.Position = 0
-            If NtfsFileSystem.Detect(stream) Then
-                stream.Position = 0
-                Return New NtfsFileSystem(stream)
-            End If
-        Catch
-        End Try
-        Try
-            stream.Position = 0
-            If FatFileSystem.Detect(stream) Then
-                stream.Position = 0
-                Return New FatFileSystem(stream)
-            End If
-        Catch
-        End Try
-        Try
-            stream.Position = 0
-            Return New DiscUtils.Ext.ExtFileSystem(stream)
-        Catch
-        End Try
-        Try
-            stream.Position = 0
-            Return New HfsPlusFileSystem(stream)
-        Catch
-        End Try
+            Try
+                Return fileSystemInfo.Open(stream)
+            Catch
+            End Try
+        Next
         Return Nothing
     End Function
+
+    Private Shared Sub RegisterFileSystemAssemblies()
+        SyncLock FileSystemAssemblyNames
+            If fileSystemAssembliesRegistered Then Return
+            For Each assemblyName In FileSystemAssemblyNames
+                SetupHelper.RegisterAssembly(Assembly.Load(assemblyName))
+            Next
+            fileSystemAssembliesRegistered = True
+        End SyncLock
+    End Sub
 
     Private Async Function ShowSelectionAsync() As Task
         Dim selected = TryCast(FileTree.SelectedItem, TreeViewItem)

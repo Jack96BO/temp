@@ -22,12 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="DiscUtils.Core" Version="0.16.13" />
-    <PackageReference Include="DiscUtils.Ext" Version="0.16.13" />
-    <PackageReference Include="DiscUtils.Fat" Version="0.16.13" />
-    <PackageReference Include="DiscUtils.HfsPlus" Version="0.16.13" />
-    <PackageReference Include="DiscUtils.Iso9660" Version="0.16.13" />
-    <PackageReference Include="DiscUtils.Ntfs" Version="0.16.13" />
+    <PackageReference Include="LTRData.DiscUtils" Version="1.0.92" />
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.12" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.2" />
     <PackageReference Include="SkiaSharp" Version="4.152.1" />
@@ -35,15 +30,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Resources/browsinghistoryview/BrowsingHistoryView.exe"
-             Link="Tools/BrowsingHistoryView/BrowsingHistoryView.exe"
-             CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Resources/browsinghistoryview/BrowsingHistoryView.chm"
-             Link="Tools/BrowsingHistoryView/BrowsingHistoryView.chm"
-             CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Resources/browsinghistoryview/readme.txt"
-             Link="Tools/BrowsingHistoryView/readme.txt"
-             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Resources/browsinghistoryview/BrowsingHistoryView.exe" Link="Tools/BrowsingHistoryView/BrowsingHistoryView.exe" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Resources/browsinghistoryview/BrowsingHistoryView.chm" Link="Tools/BrowsingHistoryView/BrowsingHistoryView.chm" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Resources/browsinghistoryview/readme.txt" Link="Tools/BrowsingHistoryView/readme.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
