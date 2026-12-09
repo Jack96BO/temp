@@ -63,6 +63,7 @@ Public NotInheritable Class ForensicDiskAcquisition
     Private Const FileShareWrite As UInteger = 2
     Private Const OpenExisting As UInteger = 3
     Private Const FileFlagSequentialScan As UInteger = &H8000000UI
+    Private Const FileFlagOverlapped As UInteger = &H40000000UI
     Private Const DesiredChunkSize As Integer = 8 * 1024 * 1024
 
     <DllImport("kernel32.dll", CharSet:=CharSet.Auto, SetLastError:=True)>
@@ -139,7 +140,7 @@ Public NotInheritable Class ForensicDiskAcquisition
 
             Using deviceHandle = CreateFile(
                 disk.DeviceId, GenericRead, FileShareRead Or FileShareWrite, IntPtr.Zero,
-                OpenExisting, FileFlagSequentialScan, IntPtr.Zero)
+                OpenExisting, FileFlagSequentialScan Or FileFlagOverlapped, IntPtr.Zero)
                 If deviceHandle.IsInvalid Then
                     Throw New IOException(
                         $"Impossibile aprire {disk.DeviceId}. Errore Win32: {Marshal.GetLastWin32Error()}")
