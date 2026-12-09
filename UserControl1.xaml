@@ -1,0 +1,129 @@
+<UserControl x:Class="DiskBackupControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinHeight="450" MinWidth="500"
+             Background="#0B0F17">
+
+    <UserControl.Resources>
+        <!-- Colori e Risorse -->
+        <SolidColorBrush x:Key="PrimaryBackground" Color="#0B0F17"/>
+        <SolidColorBrush x:Key="SecondaryBackground" Color="#1C2331"/>
+        <SolidColorBrush x:Key="Accent" Color="#00FFC6"/>
+        <SolidColorBrush x:Key="TextColor" Color="#C8E1FF"/>
+        <SolidColorBrush x:Key="InputBackground" Color="#101820"/>
+        <SolidColorBrush x:Key="InputForeground" Color="Lime"/>
+
+        <!-- Stile per Button -->
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource TextColor}"/>
+            <Setter Property="Background" Value="{StaticResource SecondaryBackground}"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="4" Color="#001F3F" Direction="270" ShadowDepth="1"/>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#003C50"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Stile per ComboBox -->
+        <Style TargetType="ComboBox">
+            <Setter Property="Background" Value="{StaticResource InputBackground}"/>
+            <Setter Property="Foreground" Value="{StaticResource InputForeground}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="2"/>
+        </Style>
+
+        <!-- Stile per TextBox -->
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{StaticResource InputBackground}"/>
+            <Setter Property="Foreground" Value="{StaticResource InputForeground}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="2"/>
+        </Style>
+
+        <!-- Stile per RichTextBox -->
+        <Style TargetType="RichTextBox">
+            <Setter Property="Background" Value="{StaticResource InputBackground}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextColor}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+
+        <!-- Stile per ProgressBar -->
+        <Style TargetType="ProgressBar">
+            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+            <Setter Property="Background" Value="{StaticResource SecondaryBackground}"/>
+            <Setter Property="Height" Value="20"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
+                   Text="1. Seleziona il disco o l'unità fisica da acquisire"
+                   Foreground="{StaticResource TextColor}" FontWeight="Bold" Margin="0,0,0,5"/>
+
+        <ComboBox x:Name="ComboBox1" Grid.Row="1" Grid.Column="0" Margin="0,0,5,10" Height="27"
+                  ToolTip="Dischi fisici rilevati dal sistema"/>
+        <Button x:Name="Button2" Content="Cerca dischi fisici" Grid.Row="1" Grid.Column="1"
+                Margin="0,0,0,10" Height="27" ToolTip="Ripete la scansione WMI delle unità fisiche"/>
+
+        <TextBlock Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
+                   Text="2. Scegli il file immagine di destinazione (.img)"
+                   Foreground="{StaticResource TextColor}" FontWeight="Bold" Margin="0,0,0,5"/>
+        <TextBox x:Name="TextBoxFilePath" Grid.Row="3" Grid.Column="0" Margin="0,0,5,10" Height="27"
+                 ToolTip="Percorso completo dell'immagine RAW da creare"/>
+        <Button x:Name="Button3" Content="Salva immagine .img..." Grid.Row="3" Grid.Column="1"
+                Margin="0,0,0,10" Height="27"/>
+
+        <Button x:Name="Button1" Content="Avvia copia fisica" Grid.Row="4" Grid.Column="0"
+                Height="32" Margin="0,0,5,10"/>
+        <Button x:Name="PreviewButton" Content="Apri unità / anteprima" Grid.Row="4" Grid.Column="1"
+                Height="32" Margin="0,0,0,10"/>
+
+        <ProgressBar x:Name="ProgressBar1" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,0,0,10"/>
+
+        <RichTextBox x:Name="LogBox" Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2"
+                     IsReadOnly="True"
+                     VerticalScrollBarVisibility="Auto"
+                     Margin="0,0,0,10"
+                     MinHeight="150"/>
+    </Grid>
+</UserControl>
