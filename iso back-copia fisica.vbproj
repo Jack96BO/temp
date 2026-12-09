@@ -35,13 +35,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="../browsinghistoryview-x64/BrowsingHistoryView.exe"
+    <Content Include="Resources/browsinghistoryview/BrowsingHistoryView.exe"
              Link="Tools/BrowsingHistoryView/BrowsingHistoryView.exe"
              CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="../browsinghistoryview-x64/BrowsingHistoryView.chm"
+    <Content Include="Resources/browsinghistoryview/BrowsingHistoryView.chm"
              Link="Tools/BrowsingHistoryView/BrowsingHistoryView.chm"
              CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="../browsinghistoryview-x64/readme.txt"
+    <Content Include="Resources/browsinghistoryview/readme.txt"
              Link="Tools/BrowsingHistoryView/readme.txt"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
