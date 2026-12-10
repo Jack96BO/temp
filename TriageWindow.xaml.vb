@@ -89,7 +89,7 @@ Public Class TriageWindow
 
     Private Async Sub OpenImage_Click(sender As Object, e As RoutedEventArgs)
         Dim dialog As New OpenFileDialog With {
-            .Filter = "Immagini disco (*.iso;*.img;*.raw;*.dd;*.bin;*.vhd;*.vhdx)|*.iso;*.img;*.raw;*.dd;*.bin;*.vhd;*.vhdx|Tutti i file|*.*",
+            .Filter = "Immagini disco (*.iso;*.img;*.raw;*.dd;*.bin;*.apfs;*.vhd;*.vhdx)|*.iso;*.img;*.raw;*.dd;*.bin;*.apfs;*.vhd;*.vhdx|Tutti i file|*.*",
             .Title = "Seleziona un'immagine disco"
         }
         If dialog.ShowDialog() = True Then
@@ -177,6 +177,19 @@ Public Class TriageWindow
             End If
             stream.Position = 0
 
+            Dim directApfsVolumes = TryDescribeApfsVolumes(0)
+            If directApfsVolumes.Count > 0 Then
+                For Each apfsVolume In directApfsVolumes
+                    roots.Add(New KeyValuePair(Of TriageNode, String)(
+                        New TriageNode(
+                            sourcePath, True, apfsVolume.Index, "/", sourceKind,
+                            TriageFileSystemBackend.Apfs, 0),
+                        $"{apfsVolume.Name} - {FormatSize(apfsVolume.SizeBytes)} " &
+                        If(apfsVolume.IsLocked, "(APFS cifrato/bloccato)", "(APFS)")))
+                Next
+                Return roots
+            End If
+
             Dim disk As New DiscUtils.Raw.Disk(stream, Ownership.None)
             Dim volumes = New VolumeManager(disk).GetLogicalVolumes().ToList()
             For i As Integer = 0 To volumes.Count - 1
@@ -187,18 +200,65 @@ Public Class TriageWindow
                     If fs IsNot Nothing Then
                         volumeLabel &= $" ({fs.FriendlyName})"
                         fs.Dispose()
+                        roots.Add(New KeyValuePair(Of TriageNode, String)(
+                            New TriageNode(sourcePath, True, i, "\", sourceKind),
+                            volumeLabel))
                     Else
-                        volumeLabel &= " (filesystem non riconosciuto)"
+                        Dim apfsOffset = GetPhysicalOffset(volume)
+                        Dim apfsVolumes = TryDescribeApfsVolumes(apfsOffset)
+                        If apfsVolumes.Count > 0 Then
+                            For Each apfsVolume In apfsVolumes
+                                roots.Add(New KeyValuePair(Of TriageNode, String)(
+                                    New TriageNode(
+                                        sourcePath, True, apfsVolume.Index, "/", sourceKind,
+                                        TriageFileSystemBackend.Apfs, apfsOffset),
+                                    $"Volume {i + 1}.{apfsVolume.Index + 1} - " &
+                                    $"{apfsVolume.Name} - {FormatSize(apfsVolume.SizeBytes)} " &
+                                    If(apfsVolume.IsLocked, "(APFS cifrato/bloccato)", "(APFS)")))
+                            Next
+                        Else
+                            volumeLabel &= " (filesystem non riconosciuto)"
+                            roots.Add(New KeyValuePair(Of TriageNode, String)(
+                                New TriageNode(sourcePath, True, i, "\", sourceKind),
+                                volumeLabel))
+                        End If
                     End If
                 End Using
-                roots.Add(New KeyValuePair(Of TriageNode, String)(
-                    New TriageNode(sourcePath, True, i, "\", sourceKind),
-                    volumeLabel))
             Next
+
+            If roots.Count = 0 Then
+                For Each apfsVolume In TryDescribeApfsVolumes(0)
+                    roots.Add(New KeyValuePair(Of TriageNode, String)(
+                        New TriageNode(
+                            sourcePath, True, apfsVolume.Index, "/", sourceKind,
+                            TriageFileSystemBackend.Apfs, 0),
+                        $"{apfsVolume.Name} - {FormatSize(apfsVolume.SizeBytes)} " &
+                        If(apfsVolume.IsLocked, "(APFS cifrato/bloccato)", "(APFS)")))
+                Next
+            End If
         End Using
 
         If roots.Count = 0 Then Throw New InvalidDataException("Nessun filesystem supportato o partizione leggibile rilevato.")
         Return roots
+    End Function
+
+    Private Shared Function GetPhysicalOffset(volume As VolumeInfo) As Long
+        Dim geometry = volume.PhysicalGeometry
+        Return volume.PhysicalStartSector * CLng(If(geometry.HasValue, geometry.Value.BytesPerSector, 512))
+    End Function
+
+    Private Function TryDescribeApfsVolumes(containerOffset As Long) As List(Of ApfsVolumeInfo)
+        Try
+            Return ApfsNativeFileSystem.DescribeVolumes(sourcePath, containerOffset)
+        Catch ex As IOException
+            Return New List(Of ApfsVolumeInfo)()
+        Catch ex As DllNotFoundException
+            Throw New FileNotFoundException(
+                "Il componente APFS nativo non è presente accanto all'applicazione.", "libfsapfs.dll", ex)
+        Catch ex As BadImageFormatException
+            Throw New PlatformNotSupportedException(
+                "Il componente APFS incluso non è compatibile con l'architettura del processo.", ex)
+        End Try
     End Function
 
     Private Function IsIsoImage() As Boolean
@@ -272,7 +332,19 @@ Public Class TriageWindow
             Return result
         End If
 
-        Using handle = OpenFileSystem(parent.VolumeIndex)
+        If parent.FileSystemBackend = TriageFileSystemBackend.Apfs Then
+            For Each child In ApfsNativeFileSystem.EnumerateChildren(
+                parent.ContainerPath, parent.ContainerOffset, parent.VolumeIndex, parent.InternalPath).
+                OrderBy(Function(item) Not item.IsDirectory).
+                ThenBy(Function(item) item.Name, StringComparer.OrdinalIgnoreCase)
+                result.Add(New TriageNode(
+                    sourcePath, child.IsDirectory, parent.VolumeIndex, child.Path, parent.SourceKind,
+                    TriageFileSystemBackend.Apfs, parent.ContainerOffset))
+            Next
+            Return result
+        End If
+
+        Using handle = OpenFileSystem(parent)
             Dim basePath = parent.InternalPath
             For Each directoryPath In SafeEnumerate(Function() handle.FileSystem.GetDirectories(basePath)).OrderBy(Function(p) FsName(p))
                 result.Add(New TriageNode(sourcePath, True, parent.VolumeIndex, directoryPath, parent.SourceKind))
@@ -292,9 +364,10 @@ Public Class TriageWindow
         End Try
     End Function
 
-    Private Function OpenFileSystem(volumeIndex As Integer) As TriageFileSystemHandle
+    Private Function OpenFileSystem(node As TriageNode) As TriageFileSystemHandle
         Dim stream As New FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)
         Try
+            Dim volumeIndex = node.VolumeIndex
             If volumeIndex = -2 Then
                 Dim cd As DiscFileSystem = New CDReader(stream, True)
                 Return New TriageFileSystemHandle(stream, cd)
@@ -449,7 +522,11 @@ Public Class TriageWindow
 
     Private Function GetFileLength(info As TriageNode) As Long
         If info.SourceKind = TriageSourceKind.Directory Then Return New FileInfo(info.InternalPath).Length
-        Using handle = OpenFileSystem(info.VolumeIndex)
+        If info.FileSystemBackend = TriageFileSystemBackend.Apfs Then
+            Return ApfsNativeFileSystem.GetFileLength(
+                info.ContainerPath, info.ContainerOffset, info.VolumeIndex, info.InternalPath)
+        End If
+        Using handle = OpenFileSystem(info)
             Return handle.FileSystem.GetFileLength(info.InternalPath)
         End Using
     End Function
@@ -460,7 +537,11 @@ Public Class TriageWindow
                 Return ReadPrefix(stream, maxBytes)
             End Using
         End If
-        Using handle = OpenFileSystem(info.VolumeIndex)
+        If info.FileSystemBackend = TriageFileSystemBackend.Apfs Then
+            Return ApfsNativeFileSystem.ReadPrefix(
+                info.ContainerPath, info.ContainerOffset, info.VolumeIndex, info.InternalPath, maxBytes)
+        End If
+        Using handle = OpenFileSystem(info)
             Using stream = handle.FileSystem.OpenFile(info.InternalPath, FileMode.Open, FileAccess.Read)
                 Return ReadPrefix(stream, maxBytes)
             End Using
@@ -521,7 +602,13 @@ Public Class TriageWindow
                     Return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant()
                 End Using
             End If
-            Using handle = OpenFileSystem(info.VolumeIndex)
+            If info.FileSystemBackend = TriageFileSystemBackend.Apfs Then
+                Using stream = ApfsNativeFileSystem.OpenFile(
+                    info.ContainerPath, info.ContainerOffset, info.VolumeIndex, info.InternalPath)
+                    Return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant()
+                End Using
+            End If
+            Using handle = OpenFileSystem(info)
                 Using stream = handle.FileSystem.OpenFile(info.InternalPath, FileMode.Open, FileAccess.Read)
                     Return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant()
                 End Using
@@ -545,13 +632,22 @@ Public Class TriageWindow
             If info.SourceKind = TriageSourceKind.Directory Then
                 File.Copy(info.InternalPath, dialog.FileName, True)
             Else
-                Using handle = OpenFileSystem(info.VolumeIndex)
-                    Using input = handle.FileSystem.OpenFile(info.InternalPath, FileMode.Open, FileAccess.Read)
+                If info.FileSystemBackend = TriageFileSystemBackend.Apfs Then
+                    Using input = ApfsNativeFileSystem.OpenFile(
+                        info.ContainerPath, info.ContainerOffset, info.VolumeIndex, info.InternalPath)
                         Using output = File.Create(dialog.FileName)
                             input.CopyTo(output)
                         End Using
                     End Using
-                End Using
+                Else
+                    Using handle = OpenFileSystem(info)
+                        Using input = handle.FileSystem.OpenFile(info.InternalPath, FileMode.Open, FileAccess.Read)
+                            Using output = File.Create(dialog.FileName)
+                                input.CopyTo(output)
+                            End Using
+                        End Using
+                    End Using
+                End If
             End If
             StatusText.Text = $"Esportato: {dialog.FileName}"
         Catch ex As Exception
@@ -808,19 +904,36 @@ Public Enum TriageSourceKind
     PhysicalDisk
 End Enum
 
+Public Enum TriageFileSystemBackend
+    DiscUtils
+    Apfs
+End Enum
+
 Public Class TriageNode
     Public Property ContainerPath As String
     Public Property IsDirectory As Boolean
     Public Property VolumeIndex As Integer
     Public Property InternalPath As String
     Public Property SourceKind As TriageSourceKind
+    Public Property FileSystemBackend As TriageFileSystemBackend
+    Public Property ContainerOffset As Long
 
-    Public Sub New(containerPath As String, isDirectory As Boolean, volumeIndex As Integer, internalPath As String, sourceKind As TriageSourceKind)
+    Public Sub New(
+        containerPath As String,
+        isDirectory As Boolean,
+        volumeIndex As Integer,
+        internalPath As String,
+        sourceKind As TriageSourceKind,
+        Optional fileSystemBackend As TriageFileSystemBackend = TriageFileSystemBackend.DiscUtils,
+        Optional containerOffset As Long = 0)
+
         Me.ContainerPath = containerPath
         Me.IsDirectory = isDirectory
         Me.VolumeIndex = volumeIndex
         Me.InternalPath = internalPath
         Me.SourceKind = sourceKind
+        Me.FileSystemBackend = fileSystemBackend
+        Me.ContainerOffset = containerOffset
     End Sub
 
     Public ReadOnly Property DisplayName As String

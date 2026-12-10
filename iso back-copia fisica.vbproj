@@ -33,6 +33,10 @@
     <Content Include="Resources/browsinghistoryview/BrowsingHistoryView.exe" Link="Tools/BrowsingHistoryView/BrowsingHistoryView.exe" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Resources/browsinghistoryview/BrowsingHistoryView.chm" Link="Tools/BrowsingHistoryView/BrowsingHistoryView.chm" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Resources/browsinghistoryview/readme.txt" Link="Tools/BrowsingHistoryView/readme.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Resources/libfsapfs/x64/libfsapfs.dll" Link="libfsapfs.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Resources/libfsapfs/x64/fsapfsinfo.exe" Link="Tools/libfsapfs/fsapfsinfo.exe" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Resources/libfsapfs/COPYING" Link="Tools/libfsapfs/COPYING" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Resources/libfsapfs/COPYING.LESSER" Link="Tools/libfsapfs/COPYING.LESSER" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
